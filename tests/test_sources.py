@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from src.data.sources import (
     SourceRegistryError,
@@ -20,27 +21,33 @@ def sample_registry():
                 "license_url": "https://docs.python.org/3/license.html",
                 "repository": "https://github.com/python/cpython",
                 "license": "PSF-2.0",
-                "code_license": "0BSD",
+                "code_license": "PSF-2.0",
                 "attribution": "Python Software Foundation",
                 "language": "english",
-                "topics": ["python", "programming"],
-                "status": "approved_with_attribution"
+                "topics": ["python", "documentation"],
+                "status": "active",
             }
-        ]
+        ],
     }
 
 
 class TestSourceRegistry(unittest.TestCase):
 
     def test_valid_registry(self):
-        report = validate_registry(sample_registry())
+        result = validate_registry(sample_registry())
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["source_count"], 1)
 
-        self.assertTrue(report["valid"])
-        self.assertEqual(report["source_count"], 1)
-
-    def test_rejects_unsupported_version(self):
+    def test_rejects_missing_fields(self):
         data = sample_registry()
-        data["version"] = 2
+        del data["project"]
+
+        with self.assertRaises(SourceRegistryError):
+            validate_registry(data)
+
+    def test_rejects_duplicate_ids(self):
+        data = sample_registry()
+        data["sources"].append(dict(data["sources"][0]))
 
         with self.assertRaises(SourceRegistryError):
             validate_registry(data)
@@ -52,17 +59,9 @@ class TestSourceRegistry(unittest.TestCase):
         with self.assertRaises(SourceRegistryError):
             validate_registry(data)
 
-    def test_rejects_duplicate_ids(self):
+    def test_rejects_empty_topics(self):
         data = sample_registry()
-        duplicate = data["sources"][0].copy()
-        data["sources"].append(duplicate)
-
-        with self.assertRaises(SourceRegistryError):
-            validate_registry(data)
-
-    def test_rejects_missing_fields(self):
-        data = sample_registry()
-        del data["sources"][0]["license"]
+        data["sources"][0]["topics"] = []
 
         with self.assertRaises(SourceRegistryError):
             validate_registry(data)
@@ -74,9 +73,9 @@ class TestSourceRegistry(unittest.TestCase):
         with self.assertRaises(SourceRegistryError):
             validate_registry(data)
 
-    def test_rejects_empty_topics(self):
+    def test_rejects_unsupported_version(self):
         data = sample_registry()
-        data["sources"][0]["topics"] = []
+        data["version"] = 999
 
         with self.assertRaises(SourceRegistryError):
             validate_registry(data)
@@ -92,14 +91,30 @@ class TestSourceRegistry(unittest.TestCase):
             get_source(sample_registry(), "unknown")
 
     def test_load_real_registry(self):
-        from pathlib import Path
-
         root = Path(__file__).resolve().parents[1]
         path = root / "data" / "raw" / "sources.json"
 
         registry = load_source_registry(path)
+        report = validate_registry(registry)
 
-        self.assertEqual(len(registry["sources"]), 2)
+        self.assertTrue(report["valid"])
+        self.assertEqual(report["source_count"], 3)
+
+        self.assertEqual(
+            set(report["source_ids"]),
+            {
+                "python_official_docs",
+                "mdn_javascript_docs",
+                "nexus_original_examples",
+            },
+        )
+
+        nexus_source = get_source(
+            registry,
+            "nexus_original_examples",
+        )
+
+        self.assertEqual(nexus_source["license"], "CC0-1.0")
 
 
 if __name__ == "__main__":
