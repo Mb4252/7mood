@@ -1,0 +1,32 @@
+{
+    "project_name": "NEXUS AI",
+    "version": "0.2.0",
+    "model": {
+        "vocab_size": 512,
+        "d_model": 128,
+        "num_heads": 4,
+        "num_layers": 4,
+        "max_seq_len": 256,
+        "dropout": 0.1,
+        "tie_weights": true
+    },
+    "training": {
+        "batch_size": 4,
+        "learning_rate": 0.0003,
+        "weight_decay": 0.01,
+        "epochs": 5,
+        "max_steps": 1000,
+        "validation_interval": 50,
+        "gradient_clip": 1.0,
+        "seed": 42
+    },
+    "data": {
+        "raw_dir": "/data/data/com.termux/files/home/nexus-ai/data/raw",
+        "processed_dir": "/data/data/com.termux/files/home/nexus-ai/data/processed",
+        "tokenizer_path": "/data/data/com.termux/files/home/nexus-ai/models/tokenizer.json",
+        "train_file": "/data/data/com.termux/files/home/nexus-ai/data/processed/train.jsonl",
+        "validation_file": "/data/data/com.termux/files/home/nexus-ai/data/processed/validation.jsonl",
+        "validation_ratio": 0.15,
+        "min_document_chars": 20
+    }
+}
