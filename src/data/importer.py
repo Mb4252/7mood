@@ -18,15 +18,13 @@ from src.data.sources import load_source_registry
 
 
 ROOT = Path(__file__).resolve().parents[2]
-
 REGISTRY_PATH = ROOT / "data" / "raw" / "sources.json"
 OUTPUT_PATH = ROOT / "data" / "raw" / "documents.jsonl"
 
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 MIN_TEXT_LENGTH = 100
 REQUEST_TIMEOUT = 20
-
-USER_AGENT = "NEXUS-AI-Research-Importer/0.2"
+USER_AGENT = "NEXUS-AI-Research-Importer/0.4"
 
 
 class ImportErrorSafe(ValueError):
@@ -34,10 +32,7 @@ class ImportErrorSafe(ValueError):
 
 
 class SameHostRedirectHandler(HTTPRedirectHandler):
-    """
-    Allow HTTPS redirects only when they remain on the
-    original hostname and standard HTTPS port.
-    """
+    """Allow HTTPS redirects only on the original host and port."""
 
     def redirect_request(
         self,
@@ -94,116 +89,194 @@ class SameHostRedirectHandler(HTTPRedirectHandler):
 
 
 class PageParser(HTMLParser):
+    """
+    Extract documentation content.
+
+    Priority:
+    1. Sphinx div.body
+    2. A main or article element as a generic fallback
+
+    Preserve educational footnotes while excluding unrelated asides.
+    """
+
+    VOID_TAGS = {
+        "area", "base", "br", "col", "embed", "hr",
+        "img", "input", "link", "meta", "param",
+        "source", "track", "wbr",
+    }
+
     BLOCK_TAGS = {
-        "p",
-        "div",
-        "section",
-        "article",
-        "main",
-        "h1",
-        "h2",
-        "h3",
-        "h4",
-        "h5",
-        "h6",
-        "pre",
-        "blockquote",
-        "li",
-        "tr",
-        "br",
+        "address", "blockquote", "dd", "div", "dl",
+        "dt", "h1", "h2", "h3", "h4", "h5", "h6",
+        "li", "ol", "p", "pre", "section", "table",
+        "tr", "ul", "br",
     }
 
     SKIP_TAGS = {
-        "script",
-        "style",
-        "noscript",
-        "svg",
-        "nav",
-        "footer",
-        "aside",
-        "form",
+        "script", "style", "noscript", "svg",
+        "nav", "footer", "form",
+    }
+
+    SKIP_CLASSES = {
+        "mobile-nav",
+        "nav-content",
+        "menu-wrapper",
+        "menu",
+        "language_switcher_placeholder",
+        "version_switcher_placeholder",
+        "inline-search",
+        "related",
+        "sphinxsidebar",
+        "sphinxsidebarwrapper",
+        "sidebarbutton",
+        "clearer",
+    }
+
+    FOOTNOTE_CLASSES = {
+        "footnote-list",
+        "footnote",
     }
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
 
         self.title_parts = []
-        self.body_parts = []
-        self.main_parts = []
+        self.sphinx_parts = []
+        self.fallback_parts = []
 
+        self.stack = []
         self.skip_depth = 0
-        self.main_depth = 0
-        self.head_depth = 0
+
+        self.sphinx_depth = None
+        self.fallback_depth = None
 
         self.in_title = False
 
+    def _inside(self, depth):
+        return depth is not None and len(self.stack) >= depth
+
+    def _active_parts(self):
+        if self.skip_depth:
+            return None
+
+        if self._inside(self.sphinx_depth):
+            return self.sphinx_parts
+
+        if self._inside(self.fallback_depth):
+            return self.fallback_parts
+
+        return None
+
+    def _append_block_separator(self):
+        parts = self._active_parts()
+
+        if parts is not None:
+            parts.append("\n")
+
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
+        attributes = dict(attrs)
 
-        if tag == "head":
-            self.head_depth += 1
-            return
+        classes = set(
+            (attributes.get("class") or "").split()
+        )
+
+        is_footnote = bool(
+            classes & self.FOOTNOTE_CLASSES
+        )
+
+        is_skip = (
+            tag in self.SKIP_TAGS
+            or bool(classes & self.SKIP_CLASSES)
+            or (
+                tag == "aside"
+                and not is_footnote
+            )
+        )
 
         if tag == "title":
             self.in_title = True
-            return
-
-        if tag in self.SKIP_TAGS:
-            self.skip_depth += 1
-            return
-
-        if self.skip_depth or self.head_depth:
-            return
-
-        if tag in ("main", "article"):
-            self.main_depth += 1
 
         if tag in self.BLOCK_TAGS:
-            self.body_parts.append("\n")
+            self._append_block_separator()
 
-            if self.main_depth:
-                self.main_parts.append("\n")
+        next_depth = len(self.stack) + 1
+
+        if (
+            tag == "div"
+            and "body" in classes
+            and self.sphinx_depth is None
+        ):
+            self.sphinx_depth = next_depth
+
+        if (
+            tag in {"main", "article"}
+            and self.fallback_depth is None
+            and self.sphinx_depth is None
+        ):
+            self.fallback_depth = next_depth
+
+        if is_skip:
+            self.skip_depth += 1
+
+        if tag not in self.VOID_TAGS:
+            self.stack.append({
+                "tag": tag,
+                "skip": is_skip,
+            })
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+
+        if tag.lower() not in self.VOID_TAGS:
+            self.handle_endtag(tag)
 
     def handle_endtag(self, tag):
         tag = tag.lower()
 
         if tag == "title":
             self.in_title = False
-            return
-
-        if tag == "head":
-            if self.head_depth:
-                self.head_depth -= 1
-            return
-
-        if tag in self.SKIP_TAGS:
-            if self.skip_depth:
-                self.skip_depth -= 1
-            return
-
-        if self.skip_depth or self.head_depth:
-            return
-
-        if tag in ("main", "article") and self.main_depth:
-            self.main_depth -= 1
 
         if tag in self.BLOCK_TAGS:
-            self.body_parts.append("\n")
+            self._append_block_separator()
 
-            if self.main_depth:
-                self.main_parts.append("\n")
+        matching_index = None
+
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index]["tag"] == tag:
+                matching_index = index
+                break
+
+        if matching_index is None:
+            return
+
+        removed = self.stack[matching_index:]
+
+        for frame in reversed(removed):
+            if frame["skip"]:
+                self.skip_depth = max(
+                    0,
+                    self.skip_depth - 1,
+                )
+
+        del self.stack[matching_index:]
+
+        current_depth = len(self.stack) + 1
+
+        if self.sphinx_depth == current_depth:
+            self.sphinx_depth = None
+
+        if self.fallback_depth == current_depth:
+            self.fallback_depth = None
 
     def handle_data(self, data):
         if self.in_title:
             self.title_parts.append(data)
 
-        if self.skip_depth or self.head_depth:
-            return
+        parts = self._active_parts()
 
-        self.body_parts.append(data)
-
-        if self.main_depth:
-            self.main_parts.append(data)
+        if parts is not None:
+            parts.append(data)
 
     @staticmethod
     def clean(parts):
@@ -222,8 +295,7 @@ class PageParser(HTMLParser):
         ]
 
         lines = [
-            line
-            for line in lines
+            line for line in lines
             if line
         ]
 
@@ -231,18 +303,21 @@ class PageParser(HTMLParser):
 
     def result(self):
         title = self.clean(self.title_parts)
-        main_text = self.clean(self.main_parts)
-        body_text = self.clean(self.body_parts)
 
-        selected_text = (
-            main_text
-            if len(main_text) >= MIN_TEXT_LENGTH
-            else body_text
-        )
+        sphinx_text = self.clean(self.sphinx_parts)
+        fallback_text = self.clean(self.fallback_parts)
+
+        if sphinx_text:
+            selected_text = sphinx_text
+            container = "sphinx_div_body"
+        else:
+            selected_text = fallback_text
+            container = "main_or_article"
 
         return {
             "title": title,
             "text": selected_text,
+            "container": container,
         }
 
 
@@ -283,8 +358,8 @@ def validate_page_url(url, source):
         )
 
     if (
-        parsed.hostname.lower()
-        != registered.hostname.lower()
+        not registered.hostname
+        or parsed.hostname.lower() != registered.hostname.lower()
     ):
         raise ImportErrorSafe(
             "Page host does not match the registered source host"
@@ -330,7 +405,6 @@ def fetch_html(url, max_bytes=MAX_PAGE_BYTES):
             request,
             timeout=REQUEST_TIMEOUT,
         ) as response:
-
             content_type_header = response.headers.get(
                 "Content-Type",
                 "",
@@ -372,7 +446,15 @@ def fetch_html(url, max_bytes=MAX_PAGE_BYTES):
                 else None
             )
 
-    except (HTTPError, URLError, TimeoutError, OSError) as error:
+    except ImportErrorSafe:
+        raise
+
+    except (
+        HTTPError,
+        URLError,
+        TimeoutError,
+        OSError,
+    ) as error:
         raise ImportErrorSafe(
             f"Page download failed: {error}"
         ) from error
@@ -428,6 +510,11 @@ def parse_html(html):
             "Page title was not found"
         )
 
+    if not result["text"]:
+        raise ImportErrorSafe(
+            "No supported documentation content container was found"
+        )
+
     if len(result["text"]) < MIN_TEXT_LENGTH:
         raise ImportErrorSafe(
             "Extracted page text is too short"
@@ -448,7 +535,6 @@ def existing_ids(path):
         "r",
         encoding="utf-8",
     ) as file:
-
         for line_number, line in enumerate(file, 1):
             if not line.strip():
                 continue
