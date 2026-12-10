@@ -10,7 +10,7 @@
       "repository": "https://github.com/python/cpython",
       "license": "PSF-2.0",
       "code_license": "PSF-2.0 OR 0BSD",
-      "code_license_note": "Documentation examples, recipes and code are dual licensed under PSF-2.0 and Zero-Clause BSD starting with Python 3.8.6.",
+      "code_license_note": "Documentation examples, recipes and code in the documentation are dual licensed under PSF-2.0 and Zero-Clause BSD starting with Python 3.8.6.",
       "attribution": "Python Software Foundation",
       "language": "english",
       "topics": [
@@ -39,6 +39,25 @@
         "debugging"
       ],
       "status": "approved_with_attribution_and_page_review"
+    },
+    {
+      "id": "nexus_original_examples",
+      "name": "NEXUS AI Original Programming Examples",
+      "url": "https://github.com/Mb4252/7mood",
+      "license_url": "https://github.com/Mb4252/7mood/blob/main/DATA_LICENSE.md",
+      "repository": "https://github.com/Mb4252/7mood",
+      "license": "CC0-1.0",
+      "code_license": "CC0-1.0",
+      "attribution": "NEXUS AI Project Contributors",
+      "language": "english",
+      "topics": [
+        "python",
+        "programming_examples",
+        "problem_solving",
+        "testing",
+        "debugging"
+      ],
+      "status": "original_project_content_cc0"
     }
   ]
 }
