@@ -20,7 +20,9 @@ class NexusTokenizer:
         r"|[0-9]+(?:\.[0-9]+)?"
         r"|[\u0600-\u06FF]+"
         r"|[^\w\s]"
-        r"|\s+",
+        r"|\w+"
+        r"|\s+"
+        r"|.",
         re.UNICODE,
     )
 
@@ -178,15 +180,25 @@ class NexusTokenizer:
         min_frequency=1,
         max_vocab_size=None,
     ):
-        if not isinstance(min_frequency, int) or min_frequency < 1:
+        if not isinstance(min_frequency, int) or isinstance(min_frequency, bool) or min_frequency < 1:
             raise ValueError("min_frequency must be a positive integer")
 
         if max_vocab_size is not None:
-            if not isinstance(max_vocab_size, int) or max_vocab_size < 1:
+            if (
+                not isinstance(max_vocab_size, int)
+                or isinstance(max_vocab_size, bool)
+                or max_vocab_size < 1
+            ):
                 raise ValueError("max_vocab_size must be a positive integer")
 
         if self.byte_fallback:
             self._ensure_byte_tokens()
+
+            if max_vocab_size is not None and max_vocab_size < len(self.vocab):
+                raise ValueError(
+                    "max_vocab_size is too small for byte fallback; "
+                    f"at least {len(self.vocab)} entries are required"
+                )
 
         counter = Counter()
 
@@ -222,7 +234,7 @@ class NexusTokenizer:
             raise TypeError("text must be a string")
 
         if max_length is not None:
-            if not isinstance(max_length, int) or max_length < 1:
+            if not isinstance(max_length, int) or isinstance(max_length, bool) or max_length < 1:
                 raise ValueError("max_length must be a positive integer")
 
         tokens = self.tokenize(text)

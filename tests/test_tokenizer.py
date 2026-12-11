@@ -208,6 +208,77 @@ class TestNexusTokenizer(unittest.TestCase):
         self.assertLessEqual(tokenizer.vocab_size, 512)
         self.assertGreaterEqual(tokenizer.vocab_size, 260)
 
+    def test_unicode_latin_and_cjk_round_trip(self):
+        tokenizer = NexusTokenizer(byte_fallback=True)
+        text = "Hans Éléonore 景太郎 active"
+
+        tokenizer.fit(["Hans active"], max_vocab_size=512)
+
+        self.assertEqual(
+            tokenizer.decode(tokenizer.encode(text)),
+            text,
+        )
+
+    def test_unicode_combining_character_round_trip(self):
+        tokenizer = NexusTokenizer(byte_fallback=True)
+        text = "Cafe\u0301 e\u0301"
+
+        tokenizer.fit(["hello"], max_vocab_size=512)
+
+        normalized = tokenizer.normalize(text)
+
+        self.assertEqual(
+            tokenizer.decode(tokenizer.encode(text)),
+            normalized,
+        )
+
+    def test_all_v13_documents_round_trip(self):
+        from src.data.dataset import load_jsonl
+
+        records, errors = load_jsonl(
+            "data/processed/documents.v13.jsonl"
+        )
+
+        self.assertEqual(errors, [])
+
+        tokenizer = NexusTokenizer(byte_fallback=True)
+        tokenizer.fit(
+            [record["text"] for record in records],
+            max_vocab_size=512,
+        )
+
+        failures = []
+
+        for record in records:
+            decoded = tokenizer.decode(
+                tokenizer.encode(record["text"])
+            )
+
+            if decoded != record["text"]:
+                failures.append(record["id"])
+
+        self.assertEqual(failures, [])
+
+    def test_byte_fallback_rejects_vocab_limit_below_minimum(self):
+        for limit in (128, 259):
+            tokenizer = NexusTokenizer(byte_fallback=True)
+
+            with self.subTest(limit=limit):
+                with self.assertRaises(ValueError):
+                    tokenizer.fit(
+                        ["hello world"],
+                        max_vocab_size=limit,
+                    )
+
+    def test_byte_fallback_accepts_minimum_vocab_limit(self):
+        tokenizer = NexusTokenizer(byte_fallback=True)
+        tokenizer.fit(
+            ["hello world"],
+            max_vocab_size=260,
+        )
+
+        self.assertEqual(tokenizer.vocab_size, 260)
+
 
 if __name__ == "__main__":
     unittest.main()
