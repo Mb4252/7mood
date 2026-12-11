@@ -1,7 +1,6 @@
 import json
 import re
 import unicodedata
-
 from collections import Counter
 from pathlib import Path
 
@@ -13,15 +12,32 @@ class NexusTokenizer:
     EOS = "<EOS>"
 
     SPECIAL_TOKENS = [PAD, UNK, BOS, EOS]
+    BYTE_TOKEN_PREFIX = "<0x"
+    BYTE_TOKEN_SUFFIX = ">"
 
-    def __init__(self, vocab=None):
-        self.vocab = {}
+    TOKEN_PATTERN = re.compile(
+        r"[A-Za-z_][A-Za-z0-9_]*"
+        r"|[0-9]+(?:\.[0-9]+)?"
+        r"|[\u0600-\u06FF]+"
+        r"|[^\w\s]"
+        r"|\s+",
+        re.UNICODE,
+    )
 
-        for token in self.SPECIAL_TOKENS:
-            self.vocab[token] = len(self.vocab)
+    def __init__(self, vocab=None, byte_fallback=False):
+        self.vocab = {
+            self.PAD: 0,
+            self.UNK: 1,
+            self.BOS: 2,
+            self.EOS: 3,
+        }
+        self.byte_fallback = bool(byte_fallback)
 
-        if vocab:
+        if vocab is not None:
             self.load_vocab(vocab)
+
+        if self.byte_fallback:
+            self._ensure_byte_tokens()
 
         self._rebuild_reverse_vocab()
 
@@ -51,50 +67,101 @@ class NexusTokenizer:
     def eos_id(self):
         return self.vocab[self.EOS]
 
+    @classmethod
+    def byte_token(cls, value):
+        return f"{cls.BYTE_TOKEN_PREFIX}{value:02X}{cls.BYTE_TOKEN_SUFFIX}"
+
+    @classmethod
+    def is_byte_token(cls, token):
+        if not isinstance(token, str):
+            return False
+
+        if not (
+            token.startswith(cls.BYTE_TOKEN_PREFIX)
+            and token.endswith(cls.BYTE_TOKEN_SUFFIX)
+        ):
+            return False
+
+        value = token[len(cls.BYTE_TOKEN_PREFIX):-1]
+
+        if len(value) != 2:
+            return False
+
+        try:
+            int(value, 16)
+            return True
+        except ValueError:
+            return False
+
+    def _ensure_byte_tokens(self):
+        for value in range(256):
+            token = self.byte_token(value)
+
+            if token not in self.vocab:
+                self.vocab[token] = len(self.vocab)
+
+        self._rebuild_reverse_vocab()
+
+    def enable_byte_fallback(self):
+        self.byte_fallback = True
+        self._ensure_byte_tokens()
+
     @staticmethod
     def normalize(text):
         if not isinstance(text, str):
-            raise TypeError("Input must be a string")
+            raise TypeError("text must be a string")
 
         text = unicodedata.normalize("NFC", text)
-        return text.replace("\r\n", "\n").replace("\r", "\n")
+        text = text.replace("\r\n", "\n")
+        text = text.replace("\r", "\n")
+        return text
 
     @classmethod
     def tokenize(cls, text):
         text = cls.normalize(text)
-
-        pattern = re.compile(
-            r"[A-Za-z_][A-Za-z0-9_]*"
-            r"|[0-9]+(?:\.[0-9]+)?"
-            r"|[\u0600-\u06FF]+"
-            r"|[^\w\s]"
-            r"|\s+",
-            re.UNICODE,
-        )
-
-        return pattern.findall(text)
+        return cls.TOKEN_PATTERN.findall(text)
 
     def load_vocab(self, vocab):
         if isinstance(vocab, dict):
-            items = vocab.items()
+            items = sorted(
+                vocab.items(),
+                key=lambda item: item[1],
+            )
+        elif isinstance(vocab, (list, tuple)):
+            items = [
+                (token, index)
+                for index, token in enumerate(vocab)
+            ]
         else:
-            items = enumerate(vocab)
+            raise TypeError("vocab must be a dictionary or sequence")
+
+        expected_special_ids = {
+            self.PAD: 0,
+            self.UNK: 1,
+            self.BOS: 2,
+            self.EOS: 3,
+        }
 
         for token, token_id in items:
-            token = str(token)
-            token_id = int(token_id)
+            if not isinstance(token, str):
+                raise ValueError("Vocabulary tokens must be strings")
+
+            if not isinstance(token_id, int) or isinstance(token_id, bool):
+                raise ValueError("Vocabulary IDs must be integers")
+
+            if token in expected_special_ids:
+                if token_id != expected_special_ids[token]:
+                    raise ValueError(
+                        f"Invalid ID for special token {token}"
+                    )
+                continue
 
             if token in self.vocab:
                 if self.vocab[token] != token_id:
                     raise ValueError(
-                        f"Conflicting token ID: {token}"
+                        f"Conflicting ID for token {token!r}"
                     )
                 continue
-
-            if token in self.SPECIAL_TOKENS:
-                raise ValueError(
-                    f"Special token cannot be reassigned: {token}"
-                )
 
             if token_id != len(self.vocab):
                 raise ValueError(
@@ -105,9 +172,21 @@ class NexusTokenizer:
 
         self._rebuild_reverse_vocab()
 
-    def fit(self, texts, min_frequency=1, max_vocab_size=None):
-        if min_frequency < 1:
-            raise ValueError("min_frequency must be at least 1")
+    def fit(
+        self,
+        texts,
+        min_frequency=1,
+        max_vocab_size=None,
+    ):
+        if not isinstance(min_frequency, int) or min_frequency < 1:
+            raise ValueError("min_frequency must be a positive integer")
+
+        if max_vocab_size is not None:
+            if not isinstance(max_vocab_size, int) or max_vocab_size < 1:
+                raise ValueError("max_vocab_size must be a positive integer")
+
+        if self.byte_fallback:
+            self._ensure_byte_tokens()
 
         counter = Counter()
 
@@ -117,17 +196,17 @@ class NexusTokenizer:
         candidates = [
             (token, count)
             for token, count in counter.items()
-            if count >= min_frequency and token not in self.vocab
+            if token not in self.vocab and count >= min_frequency
         ]
 
         candidates.sort(key=lambda item: (-item[1], item[0]))
 
-        for token, _ in candidates:
+        for token, _count in candidates:
             if max_vocab_size is not None:
-                if self.vocab_size >= max_vocab_size:
+                if len(self.vocab) >= max_vocab_size:
                     break
 
-            self.vocab[token] = self.vocab_size
+            self.vocab[token] = len(self.vocab)
 
         self._rebuild_reverse_vocab()
         return self
@@ -139,89 +218,163 @@ class NexusTokenizer:
         max_length=None,
         truncation=False,
     ):
-        tokens = self.tokenize(text)
+        if not isinstance(text, str):
+            raise TypeError("text must be a string")
 
-        token_ids = [
-            self.vocab.get(token, self.unk_id)
-            for token in tokens
-        ]
+        if max_length is not None:
+            if not isinstance(max_length, int) or max_length < 1:
+                raise ValueError("max_length must be a positive integer")
+
+        tokens = self.tokenize(text)
+        token_ids = []
+
+        for token in tokens:
+            token_id = self.vocab.get(token)
+
+            if token_id is not None:
+                token_ids.append(token_id)
+                continue
+
+            if self.byte_fallback:
+                for byte_value in token.encode("utf-8"):
+                    byte_token = self.byte_token(byte_value)
+                    byte_id = self.vocab.get(byte_token)
+
+                    if byte_id is None:
+                        raise RuntimeError(
+                            "Byte fallback vocabulary is incomplete"
+                        )
+
+                    token_ids.append(byte_id)
+            else:
+                token_ids.append(self.unk_id)
 
         if add_special_tokens:
             token_ids = [self.bos_id] + token_ids + [self.eos_id]
 
-        if max_length is not None:
-            if max_length <= 0:
-                raise ValueError("max_length must be positive")
+        if max_length is not None and len(token_ids) > max_length:
+            if not truncation:
+                raise ValueError(
+                    "Encoded sequence exceeds max_length"
+                )
 
-            if len(token_ids) > max_length:
-                if not truncation:
-                    raise ValueError(
-                        "Sequence exceeds max_length"
-                    )
+            token_ids = token_ids[:max_length]
 
-                token_ids = token_ids[:max_length]
-
-                if add_special_tokens:
-                    token_ids[-1] = self.eos_id
+            if add_special_tokens:
+                token_ids[-1] = self.eos_id
 
         return token_ids
 
     def decode(self, token_ids, skip_special_tokens=True):
-        tokens = []
+        output = []
+        byte_buffer = bytearray()
+
+        def flush_bytes():
+            if byte_buffer:
+                output.append(
+                    bytes(byte_buffer).decode("utf-8", errors="replace")
+                )
+                byte_buffer.clear()
+
+        special_tokens = set(self.SPECIAL_TOKENS)
 
         for token_id in token_ids:
-            token = self.id_to_token.get(int(token_id), self.UNK)
+            token = self.id_to_token.get(token_id, self.UNK)
 
-            if skip_special_tokens and token in self.SPECIAL_TOKENS:
+            if self.is_byte_token(token):
+                byte_value = int(
+                    token[len(self.BYTE_TOKEN_PREFIX):-1],
+                    16,
+                )
+                byte_buffer.append(byte_value)
                 continue
 
-            tokens.append(token)
+            flush_bytes()
 
-        return "".join(tokens)
+            if skip_special_tokens and token in special_tokens:
+                continue
+
+            output.append(token)
+
+        flush_bytes()
+        return "".join(output)
 
     def save(self, path):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        payload = {
+        version = 3 if self.byte_fallback else 2
+
+        data = {
             "format": "nexus-tokenizer",
-            "version": 2,
+            "version": version,
             "vocab_size": self.vocab_size,
             "special_tokens": self.SPECIAL_TOKENS,
             "vocab": self.vocab,
         }
 
+        if version >= 3:
+            data["byte_fallback"] = True
+
         with path.open("w", encoding="utf-8") as file:
             json.dump(
-                payload,
+                data,
                 file,
                 ensure_ascii=False,
                 indent=2,
             )
-
-        return path
 
     @classmethod
     def from_file(cls, path):
         path = Path(path)
 
         with path.open("r", encoding="utf-8") as file:
-            payload = json.load(file)
+            data = json.load(file)
 
-        if payload.get("format") != "nexus-tokenizer":
+        if not isinstance(data, dict):
             raise ValueError("Invalid tokenizer file")
 
-        if payload.get("version") != 2:
+        if data.get("format") != "nexus-tokenizer":
+            raise ValueError("Unsupported tokenizer format")
+
+        version = data.get("version")
+
+        if version not in (2, 3):
             raise ValueError("Unsupported tokenizer version")
 
-        vocab = payload.get("vocab")
+        vocab = data.get("vocab")
 
         if not isinstance(vocab, dict):
-            raise ValueError("Invalid vocabulary")
+            raise ValueError("Invalid tokenizer vocabulary")
 
-        tokenizer = cls(vocab)
+        expected_size = data.get("vocab_size")
 
-        if tokenizer.vocab_size != payload.get("vocab_size"):
-            raise ValueError("Vocabulary size mismatch")
+        if expected_size != len(vocab):
+            raise ValueError("Tokenizer vocabulary size mismatch")
+
+        special_tokens = data.get("special_tokens")
+
+        if special_tokens != cls.SPECIAL_TOKENS:
+            raise ValueError("Tokenizer special tokens mismatch")
+
+        byte_fallback = (
+            version == 3
+            and data.get("byte_fallback") is True
+        )
+
+        tokenizer = cls(
+            vocab=vocab,
+            byte_fallback=byte_fallback,
+        )
+
+        if tokenizer.vocab_size != expected_size:
+            raise ValueError("Loaded tokenizer size mismatch")
+
+        if byte_fallback:
+            for value in range(256):
+                if cls.byte_token(value) not in tokenizer.vocab:
+                    raise ValueError(
+                        "Byte fallback vocabulary is incomplete"
+                    )
 
         return tokenizer
