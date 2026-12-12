@@ -14,7 +14,11 @@ from urllib.request import (
     build_opener,
 )
 
-from src.data.sources import load_source_registry
+from src.data.sources import (
+    SourceRegistryError,
+    load_source_registry,
+    validate_source_license,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -153,7 +157,10 @@ class PageParser(HTMLParser):
         self.in_title = False
 
     def _inside(self, depth):
-        return depth is not None and len(self.stack) >= depth
+        return (
+            depth is not None
+            and len(self.stack) >= depth
+        )
 
     def _active_parts(self):
         if self.skip_depth:
@@ -478,7 +485,6 @@ def fetch_html(url, max_bytes=MAX_PAGE_BYTES):
 
     try:
         return data.decode(charset)
-
     except (LookupError, UnicodeDecodeError):
         return data.decode(
             "utf-8",
@@ -541,7 +547,6 @@ def existing_ids(path):
 
             try:
                 record = json.loads(line)
-
             except json.JSONDecodeError as error:
                 raise ImportErrorSafe(
                     f"Invalid existing JSONL at line {line_number}"
@@ -612,6 +617,20 @@ def import_page(
         raise ImportErrorSafe(
             f"Source is not registered: {source_id}"
         )
+
+    # Documentation imports must use a license explicitly
+    # approved for documentation in the source registry.
+    # The manual confirmation flag does not override this policy.
+    try:
+        validate_source_license(
+            source,
+            page_license.strip(),
+            "documentation",
+        )
+    except SourceRegistryError as error:
+        raise ImportErrorSafe(
+            f"Source license validation failed: {error}"
+        ) from error
 
     validate_page_url(
         url,

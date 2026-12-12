@@ -10,6 +10,13 @@
       "repository": "https://github.com/python/cpython",
       "license": "PSF-2.0",
       "code_license": "PSF-2.0 OR 0BSD",
+      "documentation_licenses": [
+        "PSF-2.0"
+      ],
+      "code_licenses": [
+        "PSF-2.0",
+        "0BSD"
+      ],
       "code_license_note": "Documentation examples, recipes and code in the documentation are dual licensed under PSF-2.0 and Zero-Clause BSD starting with Python 3.8.6.",
       "attribution": "Python Software Foundation",
       "language": "english",
@@ -29,7 +36,13 @@
       "repository": "https://github.com/mdn/content",
       "license": "CC-BY-SA-2.5",
       "code_license": "CC0-1.0",
-      "code_license_note": "Code samples added on or after 2010-08-20 are CC0. Earlier samples may be MIT licensed.",
+      "documentation_licenses": [
+        "CC-BY-SA-2.5"
+      ],
+      "code_licenses": [
+        "CC0-1.0"
+      ],
+      "code_license_note": "Code samples added on or after 2010-08-20 are CC0. Earlier samples may have different licensing and require individual review.",
       "attribution": "Mozilla Contributors",
       "language": "english",
       "topics": [
@@ -48,6 +61,12 @@
       "repository": "https://github.com/Mb4252/7mood",
       "license": "CC0-1.0",
       "code_license": "CC0-1.0",
+      "documentation_licenses": [
+        "CC0-1.0"
+      ],
+      "code_licenses": [
+        "CC0-1.0"
+      ],
       "attribution": "NEXUS AI Project Contributors",
       "language": "english",
       "topics": [

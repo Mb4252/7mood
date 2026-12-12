@@ -17,6 +17,11 @@ REQUIRED_FIELDS = (
     "status",
 )
 
+LICENSE_POLICY_FIELDS = (
+    "documentation_licenses",
+    "code_licenses",
+)
+
 
 class SourceRegistryError(ValueError):
     pass
@@ -33,6 +38,31 @@ def validate_https_url(value, field, source_id):
     if parsed.scheme != "https" or not parsed.netloc:
         raise SourceRegistryError(
             f"{source_id}: {field} must be a valid HTTPS URL"
+        )
+
+
+def validate_license_list(source, field, source_id):
+    if field not in source:
+        return
+
+    licenses = source[field]
+
+    if not isinstance(licenses, list) or not licenses:
+        raise SourceRegistryError(
+            f"{source_id}: {field} must be a non-empty list"
+        )
+
+    if not all(
+        isinstance(item, str) and item.strip()
+        for item in licenses
+    ):
+        raise SourceRegistryError(
+            f"{source_id}: {field} must contain non-empty strings"
+        )
+
+    if len(licenses) != len(set(licenses)):
+        raise SourceRegistryError(
+            f"{source_id}: duplicate licenses in {field}"
         )
 
 
@@ -85,17 +115,23 @@ def validate_source(source, index=0):
             f"{source_id}: every topic must be a non-empty string"
         )
 
-    validate_https_url(source["url"], "url", source_id)
-    validate_https_url(
-        source["license_url"], "license_url", source_id
-    )
-    validate_https_url(
-        source["repository"], "repository", source_id
-    )
+    for field in ("url", "license_url", "repository"):
+        validate_https_url(
+            source[field],
+            field,
+            source_id,
+        )
 
     if not isinstance(source["id"], str):
         raise SourceRegistryError(
             f"Source at index {index}: id must be a string"
+        )
+
+    for field in LICENSE_POLICY_FIELDS:
+        validate_license_list(
+            source,
+            field,
+            source_id,
         )
 
     return True
@@ -112,7 +148,10 @@ def validate_registry(data):
             "Unsupported registry version"
         )
 
-    if not isinstance(data.get("project"), str) or not data["project"].strip():
+    if (
+        not isinstance(data.get("project"), str)
+        or not data["project"].strip()
+    ):
         raise SourceRegistryError(
             "Registry project name is missing"
         )
@@ -146,6 +185,63 @@ def validate_registry(data):
     }
 
 
+def validate_source_license(source, license_name, content_type):
+    if not isinstance(source, dict):
+        raise SourceRegistryError(
+            "Source must be an object"
+        )
+
+    if not isinstance(license_name, str) or not license_name.strip():
+        raise SourceRegistryError(
+            "A non-empty license name is required"
+        )
+
+    if content_type not in ("documentation", "code"):
+        raise SourceRegistryError(
+            "Content type must be 'documentation' or 'code'"
+        )
+
+    field = (
+        "documentation_licenses"
+        if content_type == "documentation"
+        else "code_licenses"
+    )
+
+    # Compatibility with older registry entries:
+    # entries without explicit policy retain their previous behavior.
+    if field not in source:
+        legacy_field = (
+            "license"
+            if content_type == "documentation"
+            else "code_license"
+        )
+        legacy_value = source.get(legacy_field, "")
+
+        legacy_licenses = {
+            item.strip()
+            for item in legacy_value.split(" OR ")
+            if item.strip()
+        }
+
+        if license_name not in legacy_licenses:
+            raise SourceRegistryError(
+                f"License {license_name!r} is not listed for "
+                f"{content_type} in source {source.get('id', '<unknown>')}"
+            )
+
+        return True
+
+    allowed = source[field]
+
+    if license_name not in allowed:
+        raise SourceRegistryError(
+            f"License {license_name!r} is not approved for "
+            f"{content_type} in source {source.get('id', '<unknown>')}"
+        )
+
+    return True
+
+
 def load_source_registry(path):
     path = Path(path)
 
@@ -157,6 +253,7 @@ def load_source_registry(path):
     try:
         with path.open("r", encoding="utf-8") as file:
             data = json.load(file)
+
     except json.JSONDecodeError as error:
         raise SourceRegistryError(
             f"Invalid JSON: {error}"
@@ -179,7 +276,9 @@ def get_source(registry, source_id):
 if __name__ == "__main__":
     registry_path = (
         Path(__file__).resolve().parents[2]
-        / "data" / "raw" / "sources.json"
+        / "data"
+        / "raw"
+        / "sources.json"
     )
 
     result = load_source_registry(registry_path)
