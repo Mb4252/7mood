@@ -1,0 +1,43 @@
+{
+  "total_documents": 20,
+  "valid_documents": 20,
+  "invalid_documents": 0,
+  "unique_ids": 20,
+  "unique_texts": 20,
+  "duplicate_text_count": 0,
+  "parse_error_count": 0,
+  "error_count": 0,
+  "passed": true,
+  "language_distribution": {
+    "arabic": 20
+  },
+  "task_distribution": {
+    "ai_ml_example": 20
+  },
+  "source_distribution": {
+    "nexus_original_examples": 20
+  },
+  "group_distribution": {
+    "v22_ai_ml_01": 1,
+    "v22_ai_ml_02": 1,
+    "v22_ai_ml_03": 1,
+    "v22_ai_ml_04": 1,
+    "v22_ai_ml_05": 1,
+    "v22_ai_ml_06": 1,
+    "v22_ai_ml_07": 1,
+    "v22_ai_ml_08": 1,
+    "v22_ai_ml_09": 1,
+    "v22_ai_ml_10": 1,
+    "v22_ai_ml_11": 1,
+    "v22_ai_ml_12": 1,
+    "v22_ai_ml_13": 1,
+    "v22_ai_ml_14": 1,
+    "v22_ai_ml_15": 1,
+    "v22_ai_ml_16": 1,
+    "v22_ai_ml_17": 1,
+    "v22_ai_ml_18": 1,
+    "v22_ai_ml_19": 1,
+    "v22_ai_ml_20": 1
+  },
+  "issues": []
+}
