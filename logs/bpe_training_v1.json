@@ -1,0 +1,208 @@
+{
+  "project": "NEXUS AI",
+  "report_version": 1,
+  "tokenizer": {
+    "type": "byte_level_bpe",
+    "format": "nexus-bpe-tokenizer",
+    "version": 1,
+    "vocab_size": 2048,
+    "merge_count": 1788,
+    "minimum_frequency": 2,
+    "training_seconds": 133.3879,
+    "training_data_only": true
+  },
+  "data": {
+    "train_file": "data/processed/v26_candidate_v19/train.jsonl",
+    "validation_file": "data/processed/v26_candidate_v19/validation.jsonl",
+    "train_sha256": "df7b1bd43ad444cee213ed5f6ac55cbc47cef9f81570f74f98e5bef38d7d6bdb",
+    "validation_sha256": "0945431e44d90558653dcc26920b22fe6588a8e4a14b481bd56f01c64572a5b4",
+    "train_documents": 285,
+    "validation_documents": 51,
+    "train_languages": {
+      "arabic": 125,
+      "english": 160
+    },
+    "validation_languages": {
+      "arabic": 20,
+      "english": 31
+    },
+    "train_tasks": {
+      "ai_engineering_knowledge": 12,
+      "ai_ml_example": 17,
+      "ai_ml_knowledge": 10,
+      "code_debugging": 11,
+      "documentation": 146,
+      "nlp_llm_knowledge": 16,
+      "programming_example": 48,
+      "project_generation": 9,
+      "question_answering": 16
+    },
+    "validation_tasks": {
+      "ai_engineering_knowledge": 2,
+      "ai_ml_example": 3,
+      "ai_ml_knowledge": 2,
+      "code_debugging": 2,
+      "documentation": 31,
+      "nlp_llm_knowledge": 3,
+      "programming_example": 5,
+      "project_generation": 1,
+      "question_answering": 2
+    }
+  },
+  "evaluation": {
+    "train": {
+      "documents": 285,
+      "minimum": 88,
+      "median": 448,
+      "p90": 1012.5999999999999,
+      "p95": 1132.2000000000003,
+      "maximum": 1390,
+      "total_tokens": 160080,
+      "split": "train",
+      "encoding_seconds": 1.8075,
+      "documents_per_second": 157.67,
+      "utf8_bytes": 410187,
+      "tokens_per_utf8_byte": 0.3903,
+      "context_coverage": {
+        "256": {
+          "covered_documents": 48,
+          "total_documents": 285,
+          "coverage_percent": 16.84,
+          "documents_over_limit": 237
+        },
+        "512": {
+          "covered_documents": 159,
+          "total_documents": 285,
+          "coverage_percent": 55.79,
+          "documents_over_limit": 126
+        },
+        "768": {
+          "covered_documents": 191,
+          "total_documents": 285,
+          "coverage_percent": 67.02,
+          "documents_over_limit": 94
+        },
+        "1024": {
+          "covered_documents": 258,
+          "total_documents": 285,
+          "coverage_percent": 90.53,
+          "documents_over_limit": 27
+        },
+        "1280": {
+          "covered_documents": 283,
+          "total_documents": 285,
+          "coverage_percent": 99.3,
+          "documents_over_limit": 2
+        },
+        "1536": {
+          "covered_documents": 285,
+          "total_documents": 285,
+          "coverage_percent": 100.0,
+          "documents_over_limit": 0
+        },
+        "2048": {
+          "covered_documents": 285,
+          "total_documents": 285,
+          "coverage_percent": 100.0,
+          "documents_over_limit": 0
+        }
+      }
+    },
+    "validation": {
+      "documents": 51,
+      "minimum": 211,
+      "median": 499,
+      "p90": 1071.0,
+      "p95": 1114.5,
+      "maximum": 1186,
+      "total_tokens": 29675,
+      "split": "validation",
+      "encoding_seconds": 0.3229,
+      "documents_per_second": 157.93,
+      "utf8_bytes": 72919,
+      "tokens_per_utf8_byte": 0.407,
+      "context_coverage": {
+        "256": {
+          "covered_documents": 7,
+          "total_documents": 51,
+          "coverage_percent": 13.73,
+          "documents_over_limit": 44
+        },
+        "512": {
+          "covered_documents": 27,
+          "total_documents": 51,
+          "coverage_percent": 52.94,
+          "documents_over_limit": 24
+        },
+        "768": {
+          "covered_documents": 35,
+          "total_documents": 51,
+          "coverage_percent": 68.63,
+          "documents_over_limit": 16
+        },
+        "1024": {
+          "covered_documents": 44,
+          "total_documents": 51,
+          "coverage_percent": 86.27,
+          "documents_over_limit": 7
+        },
+        "1280": {
+          "covered_documents": 51,
+          "total_documents": 51,
+          "coverage_percent": 100.0,
+          "documents_over_limit": 0
+        },
+        "1536": {
+          "covered_documents": 51,
+          "total_documents": 51,
+          "coverage_percent": 100.0,
+          "documents_over_limit": 0
+        },
+        "2048": {
+          "covered_documents": 51,
+          "total_documents": 51,
+          "coverage_percent": 100.0,
+          "documents_over_limit": 0
+        }
+      }
+    }
+  },
+  "reload_verification": {
+    "passed": true,
+    "samples": [
+      {
+        "sample": "مرحباً بك في مشروع NEXUS AI.",
+        "token_ids_match": true,
+        "decoded_text_matches": true,
+        "passed": true
+      },
+      {
+        "sample": "def hello(name):\n    return f'Hello {name}'",
+        "token_ids_match": true,
+        "decoded_text_matches": true,
+        "passed": true
+      },
+      {
+        "sample": "Transformer models use attention mechanisms.",
+        "token_ids_match": true,
+        "decoded_text_matches": true,
+        "passed": true
+      },
+      {
+        "sample": "الذكاء الاصطناعي وتعلم الآلة ومعالجة اللغة الطبيعية.",
+        "token_ids_match": true,
+        "decoded_text_matches": true,
+        "passed": true
+      }
+    ]
+  },
+  "context_lengths": [
+    256,
+    512,
+    768,
+    1024,
+    1280,
+    1536,
+    2048
+  ]
+}
