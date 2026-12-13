@@ -1,0 +1,42 @@
+{
+  "total_documents": 19,
+  "valid_documents": 19,
+  "invalid_documents": 0,
+  "unique_ids": 19,
+  "unique_texts": 19,
+  "duplicate_text_count": 0,
+  "parse_error_count": 0,
+  "error_count": 0,
+  "passed": true,
+  "language_distribution": {
+    "arabic": 19
+  },
+  "task_distribution": {
+    "nlp_llm_knowledge": 19
+  },
+  "source_distribution": {
+    "nexus_original_examples": 19
+  },
+  "group_distribution": {
+    "v24_nlp_llm_01": 1,
+    "v24_nlp_llm_02": 1,
+    "v24_nlp_llm_03": 1,
+    "v24_nlp_llm_04": 1,
+    "v24_nlp_llm_05": 1,
+    "v24_nlp_llm_06": 1,
+    "v24_nlp_llm_07": 1,
+    "v24_nlp_llm_08": 1,
+    "v24_nlp_llm_09": 1,
+    "v24_nlp_llm_10": 1,
+    "v24_nlp_llm_11": 1,
+    "v24_nlp_llm_12": 1,
+    "v24_nlp_llm_13": 1,
+    "v24_nlp_llm_14": 1,
+    "v24_nlp_llm_15": 1,
+    "v24_nlp_llm_16": 1,
+    "v24_nlp_llm_17": 1,
+    "v24_nlp_llm_18": 1,
+    "v24_nlp_llm_19": 1
+  },
+  "issues": []
+}
