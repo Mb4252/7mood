@@ -1,0 +1,59 @@
+{
+  "total_documents": 12,
+  "valid_documents": 12,
+  "invalid_documents": 0,
+  "unique_ids": 12,
+  "unique_texts": 12,
+  "duplicate_text_count": 0,
+  "parse_error_count": 0,
+  "error_count": 0,
+  "passed": true,
+  "language_distribution": {
+    "arabic": 12
+  },
+  "task_distribution": {
+    "ai_ml_knowledge": 12
+  },
+  "source_distribution": {
+    "nexus_original_examples": 12
+  },
+  "group_distribution": {
+    "v23_knowledge_01": 1,
+    "v23_knowledge_02": 1,
+    "v23_knowledge_03": 1,
+    "v23_knowledge_04": 1,
+    "v23_knowledge_05": 1,
+    "v23_knowledge_06": 1,
+    "v23_knowledge_07": 1,
+    "v23_knowledge_08": 1,
+    "v23_knowledge_09": 1,
+    "v23_knowledge_10": 1,
+    "v23_knowledge_11": 1,
+    "v23_knowledge_12": 1
+  },
+  "issues": [],
+  "quality_metrics": {
+    "total_characters": 25469,
+    "arabic_characters": 20733,
+    "arabic_ratio": 0.8140484510581492,
+    "average_document_length": 2122.4166666666665
+  },
+  "dataset_version": "V23",
+  "task": "ai_ml_knowledge",
+  "source": "nexus_original_examples",
+  "license": "CC0-1.0",
+  "topics": [
+    "ai_ml_foundations",
+    "supervised_learning_concepts",
+    "unsupervised_learning_concepts",
+    "reinforcement_learning_concepts",
+    "machine_learning_dataset_lifecycle",
+    "features_labels_representation",
+    "data_leakage_prevention",
+    "generalization_overfitting",
+    "bias_variance_tradeoff",
+    "neural_network_architecture_concepts",
+    "backpropagation_conceptual_explanation",
+    "transformer_architecture_concepts"
+  ]
+}
