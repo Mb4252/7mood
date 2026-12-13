@@ -1,0 +1,37 @@
+{
+  "total_documents": 14,
+  "valid_documents": 14,
+  "invalid_documents": 0,
+  "unique_ids": 14,
+  "unique_texts": 14,
+  "duplicate_text_count": 0,
+  "parse_error_count": 0,
+  "error_count": 0,
+  "passed": true,
+  "language_distribution": {
+    "arabic": 14
+  },
+  "task_distribution": {
+    "ai_engineering_knowledge": 14
+  },
+  "source_distribution": {
+    "nexus_original_examples": 14
+  },
+  "group_distribution": {
+    "v26_ai_engineering_01": 1,
+    "v26_ai_engineering_02": 1,
+    "v26_ai_engineering_03": 1,
+    "v26_ai_engineering_04": 1,
+    "v26_ai_engineering_05": 1,
+    "v26_ai_engineering_06": 1,
+    "v26_ai_engineering_07": 1,
+    "v26_ai_engineering_08": 1,
+    "v26_ai_engineering_09": 1,
+    "v26_ai_engineering_10": 1,
+    "v26_ai_engineering_11": 1,
+    "v26_ai_engineering_12": 1,
+    "v26_ai_engineering_13": 1,
+    "v26_ai_engineering_14": 1
+  },
+  "issues": []
+}
