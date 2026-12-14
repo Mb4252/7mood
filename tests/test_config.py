@@ -6,6 +6,8 @@ from pathlib import Path
 
 from config import (
     CONFIG,
+    VERSION,
+    PROJECT_NAME,
     ModelConfig,
     TrainingConfig,
     DataConfig,
@@ -30,6 +32,13 @@ class TestModelConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             ModelConfig(dropout=1.5).validate()
 
+    def test_active_model_configuration(self):
+        self.assertEqual(CONFIG.model.vocab_size, 2048)
+        self.assertEqual(CONFIG.model.d_model, 128)
+        self.assertEqual(CONFIG.model.num_heads, 4)
+        self.assertEqual(CONFIG.model.num_layers, 4)
+        self.assertEqual(CONFIG.model.max_seq_len, 1024)
+
 
 class TestTrainingConfig(unittest.TestCase):
 
@@ -48,6 +57,9 @@ class TestTrainingConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             TrainingConfig(gradient_clip=0).validate()
 
+    def test_phone_safe_batch_size(self):
+        self.assertEqual(CONFIG.training.batch_size, 1)
+
 
 class TestDataConfig(unittest.TestCase):
 
@@ -62,6 +74,26 @@ class TestDataConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             DataConfig(min_document_chars=0).validate()
 
+    def test_active_tokenizer_path(self):
+        self.assertEqual(
+            CONFIG.data.tokenizer_path.name,
+            "nexus_bpe_v1.json",
+        )
+
+    def test_active_dataset_paths(self):
+        self.assertEqual(
+            CONFIG.data.train_file.name,
+            "train.jsonl",
+        )
+        self.assertEqual(
+            CONFIG.data.validation_file.name,
+            "validation.jsonl",
+        )
+        self.assertIn(
+            "v26_candidate_v19",
+            str(CONFIG.data.train_file),
+        )
+
 
 class TestProjectConfig(unittest.TestCase):
 
@@ -71,7 +103,6 @@ class TestProjectConfig(unittest.TestCase):
     def test_save_and_load_json(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.json"
-
             saved_path = CONFIG.save(path)
 
             self.assertTrue(saved_path.exists())
@@ -79,10 +110,20 @@ class TestProjectConfig(unittest.TestCase):
             with saved_path.open(encoding="utf-8") as file:
                 data = json.load(file)
 
-            self.assertEqual(data["project_name"], "NEXUS AI")
-            self.assertEqual(data["version"], "0.2.0")
+            self.assertEqual(data["project_name"], PROJECT_NAME)
+            self.assertEqual(data["version"], VERSION)
+
+            self.assertEqual(data["model"]["vocab_size"], 2048)
             self.assertEqual(data["model"]["d_model"], 128)
-            self.assertEqual(data["training"]["batch_size"], 4)
+            self.assertEqual(data["model"]["max_seq_len"], 1024)
+
+            self.assertEqual(data["training"]["batch_size"], 1)
+
+            self.assertTrue(
+                data["data"]["tokenizer_path"].endswith(
+                    "nexus_bpe_v1.json"
+                )
+            )
 
 
 if __name__ == "__main__":
